@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NLP → SQL Converter</title>
+    <!-- 1. Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 2. Custom Tailwind Configuration -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        // Your Green Palette
+                        'mint': '#A8E6CF',
+                        'emerald-ui': '#00a884',
+                        'teal-ui': '#007b5e',
+                        'forest': '#004d40',
+                    },
+                    fontFamily: {
+                        // Clean sans-serif font
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    borderRadius: {
+                        'xl': '12px',
+                        '2xl': '16px',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- 3. Simple styling for the app -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc; /* Light gray background */
+        }
+        /* Custom scrollbar for code */
+        pre::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        pre::-webkit-scrollbar-thumb {
+            background: #4b5563; /* Dark gray */
+            border-radius: 4px;
+        }
+        pre::-webkit-scrollbar-track {
+            background: #1f2937; /* Darker gray */
+        }
+        /* Custom class for error messages */
+        .error-text {
+            color: #ef4444; /* red-500 */
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+    <!-- =========== Header Section =========== -->
+    <header class="w-full p-6 shadow-md bg-gradient-to-r from-emerald-ui to-teal-ui">
+        <div class="container mx-auto max-w-7xl text-center">
+            <h1 class="text-3xl md:text-4xl font-bold text-white">
+                NLP → SQL Converter
+            </h1>
+            <p class="text-lg text-mint mt-1">
+                Convert natural language into executable SQL queries.
+            </p>
+        </div>
+    </header>
+
+    <!-- =========== Main Interaction Area =========== -->
+    <main class="container mx-auto max-w-7xl flex-grow p-4 md:p-8">
+        <!-- Responsive Two-Panel Layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            
+            <!-- --- Left Panel (NLP Input) --- -->
+            <div class="bg-white p-6 shadow-xl rounded-2xl border border-gray-200">
+                <label for="nlp-input" class="text-lg font-semibold text-gray-700">
+                    Enter your query in plain English
+                </label>
+                <textarea 
+                    id="nlp-input"
+                    rows="8"
+                    class="w-full mt-4 p-4 border border-gray-300 rounded-xl focus:ring-2 focus:ring-emerald-ui focus:outline-none transition-all duration-300 resize-none"
+                    placeholder="e.g. create table courses (id INT, title TEXT)"
+                ></textarea>
+                
+                <button id="convert-button" class="w-full mt-4 py-3 px-6 text-lg font-semibold text-white rounded-xl shadow-lg transition-all duration-300 ease-in-out
+                                 bg-gradient-to-r from-emerald-500 to-green-600 
+                                 hover:from-emerald-600 hover:to-green-700 
+                                 hover:shadow-xl hover:-translate-y-0.5
+                                 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2">
+                    <span id="button-text">Convert and Run</span>
+                    <!-- Simple spinner for loading state -->
+                    <svg id="button-spinner" class="animate-spin h-5 w-5 text-white mx-auto hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- --- Right Panel (SQL Output & Results) --- -->
+            <div class="space-y-8">
+                
+                <!-- Section 1: Generated SQL Query -->
+                <div class="bg-white p-6 shadow-xl rounded-2xl border border-gray-200">
+                    <label class="text-lg font-semibold text-gray-700">
+                        Generated SQL Query
+                    </label>
+                    <div class="mt-4 bg-gray-900 rounded-xl relative">
+                        <!-- Copy Button -->
+                        <button id="copy-button" class="absolute top-3 right-3 p-1.5 bg-gray-700 hover:bg-gray-600 rounded-lg transition-all" title="Copy to clipboard">
+                            <svg class="w-5 h-5 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                        </button>
+                        <!-- 'Copied' feedback message -->
+                        <span id="copy-feedback" class="absolute top-3 right-12 text-sm text-emerald-400 opacity-0 transition-opacity duration-300">Copied!</span>
+                        
+                        <pre class="p-4 pt-10 text-gray-200 overflow-x-auto"><code id="sql-output" class="language-sql">-- SQL code will appear here...</code></pre>
+                    </div>
+                </div>
+
+                <!-- Section 2: Query Result -->
+                <div class="bg-white p-6 shadow-xl rounded-2xl border border-gray-200 min-h-[10rem]">
+                    <label class="text-lg font-semibold text-gray-700">
+                        Query Result
+                    </label>
+                    <div id="result-message" class="mt-4 text-gray-600 hidden"></div>
+                    <div id="result-error" class="mt-4 text-red-600 font-mono hidden"></div>
+
+                    <div class="mt-4 w-full bg-white rounded-xl overflow-hidden border border-green-200 hidden" id="result-table-wrapper">
+                        <div class="overflow-x-auto">
+                            <table class="w-full min-w-max">
+                                <!-- Table Header -->
+                                <thead id="table-head">
+                                    <tr class="bg-green-50 text-left text-sm font-semibold text-green-800">
+                                        <!-- Headers will be dynamically inserted here -->
+                                    </tr>
+                                </thead>
+                                <!-- Table Body -->
+                                <tbody id="table-body" class="divide-y divide-green-100">
+                                    <!-- Rows will be dynamically inserted here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    
+   
+
+    <!-- =========== JavaScript for Interaction =========== -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const convertButton = document.getElementById('convert-button');
+            const buttonText = document.getElementById('button-text');
+            const buttonSpinner = document.getElementById('button-spinner');
+            const nlpInput = document.getElementById('nlp-input');
+            const sqlOutput = document.getElementById('sql-output');
+            const tableHead = document.getElementById('table-head');
+            const tableBody = document.getElementById('table-body');
+            const copyButton = document.getElementById('copy-button');
+            const copyFeedback = document.getElementById('copy-feedback');
+            
+            const resultMessage = document.getElementById('result-message');
+            const resultError = document.getElementById('result-error');
+            const resultTableWrapper = document.getElementById('result-table-wrapper');
+            
+            // The URL for our Flask server API
+            const API_URL = 'http://127.0.0.1:5000/convert';
+
+            // --- 1. Convert Button Click (MODIFIED) ---
+            convertButton.addEventListener('click', () => {
+                const query = nlpInput.value.trim();
+                if (!query) return;
+
+                // Show loading state
+                setLoading(true);
+                
+                // Clear previous results
+                clearResults();
+
+                // Call the API
+                fetch(API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ query: query }),
+                })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    handleApiResponse(data);
+                })
+                .catch(error => {
+                    handleApiResponse({ 
+                        sql: "No response from server.",
+                        error: `Network or Server Error: ${error.message}. Is the 'python server.py' running?`
+                    });
+                })
+                .finally(() => {
+                    setLoading(false);
+                });
+            });
+
+            function handleApiResponse(data) {
+                // Display SQL, even if there was an error
+                sqlOutput.textContent = data.sql || "-- No SQL generated --";
+                
+                if (data.error) {
+                    // Display error
+                    resultError.textContent = data.error;
+                    resultError.classList.remove('hidden');
+                } else if (data.rows && data.rows.length > 0) {
+                    // Display table with results
+                    
+                    // Update Table Header
+                    tableHead.innerHTML = '<tr class="bg-green-50 text-left text-sm font-semibold text-green-800">';
+                    data.headers.forEach(header => {
+                        tableHead.firstElementChild.innerHTML += `<th class="p-3">${header}</th>`;
+                    });
+                    
+                    // Update Table Body
+                    tableBody.innerHTML = ''; // Clear old results
+                    data.rows.forEach(row => {
+                        let rowHtml = '<tr class="text-gray-600 hover:bg-green-50/50 transition-colors">';
+                        row.forEach(cell => {
+                            rowHtml += `<td class="p-3">${cell}</td>`;
+                        });
+                        rowHtml += '</tr>';
+                        tableBody.innerHTML += rowHtml;
+                    });
+                    
+                    resultTableWrapper.classList.remove('hidden');
+                } else {
+                    // Display success message (e.g., for CREATE, INSERT)
+                    resultMessage.textContent = data.message || "Query executed successfully.";
+                    resultMessage.classList.remove('hidden');
+                }
+            }
+            
+            function setLoading(isLoading) {
+                if (isLoading) {
+                    buttonText.classList.add('hidden');
+                    buttonSpinner.classList.remove('hidden');
+                    convertButton.disabled = true;
+                } else {
+                    buttonText.classList.remove('hidden');
+                    buttonSpinner.classList.add('hidden');
+                    convertButton.disabled = false;
+                }
+            }
+
+            function clearResults() {
+                sqlOutput.textContent = "-- SQL code will appear here...";
+                resultMessage.classList.add('hidden');
+                resultError.classList.add('hidden');
+                resultTableWrapper.classList.add('hidden');
+                tableHead.innerHTML = '';
+                tableBody.innerHTML = '';
+            }
+
+            // --- 2. Copy to Clipboard ---
+            copyButton.addEventListener('click', () => {
+                const textToCopy = sqlOutput.textContent;
+                
+                // Use clipboard API if available (more modern)
+                if (navigator.clipboard && window.isSecureContext) {
+                    navigator.clipboard.writeText(textToCopy).then(() => {
+                        showCopyFeedback();
+                    }).catch(err => {
+                        console.error('Async: Could not copy text: ', err);
+                        fallbackCopyText(textToCopy); // Fallback
+                    });
+                } else {
+                    // Fallback for http:// or older browsers
+                    fallbackCopyText(textToCopy);
+                }
+            });
+
+            function fallbackCopyText(text) {
+                const tempTextarea = document.createElement('textarea');
+                tempTextarea.value = text;
+                document.body.appendChild(tempTextarea);
+                tempTextarea.select();
+                try {
+                    document.execCommand('copy');
+                    showCopyFeedback();
+                } catch (err) {
+                    console.error('Fallback: Oops, unable to copy', err);
+                }
+                document.body.removeChild(tempTextarea);
+            }
+
+            function showCopyFeedback() {
+                copyFeedback.classList.remove('opacity-0');
+                setTimeout(() => {
+                    copyFeedback.classList.add('opacity-0');
+                }, 2000);
+            }
+        });
+    </script>
+</body>
+</html>

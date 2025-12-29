@@ -1,0 +1,7 @@
+# Generated files
+lex.yy.c
+yacc.tab.c
+yacc.tab.h
+nl2sql.exe
+
+
